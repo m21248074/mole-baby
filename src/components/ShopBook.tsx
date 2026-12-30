@@ -4,6 +4,7 @@ import { buyItems, getItem, getStage, MAX_INVENTORY } from '../game';
 import type { GameState, ItemCategory, PetItem } from '../game';
 import { SHOP_ITEMS } from '../catalog';
 import { itemEffectLine } from './CarePocket';
+import {readRestockTarget,restockOrder,restockTarget,saveRestockTarget} from '../shop-restock';
 import './ShopBook.css';
 
 const BOOK_PAGE_SIZE = 9;
@@ -29,6 +30,9 @@ export default function ShopBook({pet, onBuy, initialCategory = 'food'}: ShopBoo
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [batch, setBatch] = useState(false);
   const [order, setOrder] = useState<{ quantities: Record<string, number>; message: string }>({quantities:{},message:''});
+  const [target, setTarget] = useState(readRestockTarget);
+  const [restocked, setRestocked] = useState('');
+  const restock = restockOrder(pet.inventory, category, target);
   const book = books.find(value => value.id === category)!;
   const items = SHOP_ITEMS.filter(item => item.category === category);
   const pages = Math.max(1, Math.ceil(items.length / BOOK_PAGE_SIZE));
@@ -42,7 +46,7 @@ export default function ShopBook({pet, onBuy, initialCategory = 'food'}: ShopBoo
   const orderCount = orderLines.reduce((sum, line) => sum + line.quantity, 0);
   const orderCost = orderLines.reduce((sum, {item, quantity}) => sum + item.price * quantity, 0);
 
-  function changeBook(next: ItemCategory) { setCategory(next); setPage(0); setSelectedId(null); }
+  function changeBook(next: ItemCategory) { setCategory(next); setPage(0); setSelectedId(null); setRestocked(''); }
   function turnPage(next: number) { setPage(Math.max(0, Math.min(pages - 1, next))); setSelectedId(null); }
   function selectItem(item: PetItem) {
     setSelectedId(item.id);
@@ -74,6 +78,15 @@ export default function ShopBook({pet, onBuy, initialCategory = 'food'}: ShopBoo
           setBatch(!batch);
           setOrder({quantities:{},message:''});
         }}>批量购买</button>
+        {!batch && category !== 'toy' && <>
+          <label className="bookshop-restock-target">{book.short}补到 <input type="number" min={1} max={99} value={target} aria-label="补足数量" onChange={event => {
+            const next = restockTarget(event.target.value);
+            setTarget(next); saveRestockTarget(next); setRestocked('');
+          }}/> 份</label>
+          <button type="button" className="bookshop-checkout" disabled={!restock.count || restock.cost > pet.coins} onClick={() => {
+            if (onBuy(restock.quantities)) setRestocked(`补好啦，买了 ${restock.count} 份，花了 ${restock.cost} 摩尔豆。`);
+          }}>{!restock.count ? '已经够啦' : restock.cost > pet.coins ? `摩尔豆不足（要 ${restock.cost} 摩尔豆）` : `一键补足 ${restock.count} 份 · ${restock.cost} 摩尔豆`}</button>
+        </>}
         {batch && <>
           <span>{orderCount ? `已选 ${orderCount} 份 · ${orderCost} 摩尔豆` : '点一下，就能挑一份哦！'}</span>
           <button type="button" className="bookshop-checkout" disabled={!orderCount || orderCost > pet.coins} onClick={() => {
@@ -87,6 +100,7 @@ export default function ShopBook({pet, onBuy, initialCategory = 'food'}: ShopBoo
           <button type="button" aria-label={`减少一份${item.name}`} onClick={() => removeOne(item.id)}>−</button>
         </li>)}
       </ul>}
+      {!batch && restocked && <p className="bookshop-batch-feedback" role="status">{restocked}</p>}
       {batch && order.message && <p className="bookshop-batch-feedback" role="status">{order.message}</p>}
     </section>
     <div className="open-shop-book" key={`${category}-${page}`}>
