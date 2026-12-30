@@ -38,6 +38,7 @@ import TimeScene from './components/TimeScene';
 import type { ExtraGame } from './components/MoreGames';
 import { getItemMotion } from './item-motion';
 import {inventoryItems} from './catalog';
+import {AUTO_CARE_THRESHOLDS,autoCare,autoCareThreshold} from './auto-care';
 import { getRamActionDuration } from './components/ram-animation';
 import { playPetVoice, playGameSound, preparePetSound, playInteractionPreview, configurePetSound, prepareReminderSound, playReminderSound } from './pet-audio';
 import type { GameReceipt } from './components/game-receipt';
@@ -116,7 +117,7 @@ const idleMirror:RoomMirror = {large:false,stroll:0};
 type Panel = CompanionPanel | 'shop' | 'games' | 'growth' | 'settings' | 'decor' | 'wardrobe' | 'memories' | 'school' | 'bookshelf' | 'music-box' | null;
 type GameKind = 'fruit' | 'memory' | 'treasure' | ExtraGame | 'color-mixer' | 'restaurant';
 const GAME_LABELS: Record<GameKind, string> = {restaurant:'拉姆餐厅','color-mixer':'拉姆换色游戏', fruit:'拉姆接果子',memory:'口袋翻翻乐',rhythm:'拉姆拍拍乐',orchard:'草地采果',puzzle:'小屋拼拼乐',treasure:'小屋寻宝' };
-type Preferences = { desktopChat:boolean; workScale:number; roomPetScale:number; roomWander:boolean; gameSound:boolean; sound: boolean; soundVolume: number; lively: boolean; randomMagic:boolean; idleIntervalSeconds: number; outings: boolean; reminders: boolean; reminderMinutes: number; reminderSound: boolean; timerDirection:TimerDirection; presence: boolean; presenceMinutes: number };
+type Preferences = { autoCare:boolean; autoCareThreshold:number; desktopChat:boolean; workScale:number; roomPetScale:number; roomWander:boolean; gameSound:boolean; sound: boolean; soundVolume: number; lively: boolean; randomMagic:boolean; idleIntervalSeconds: number; outings: boolean; reminders: boolean; reminderMinutes: number; reminderSound: boolean; timerDirection:TimerDirection; presence: boolean; presenceMinutes: number };
 type Result = { state: GameState; message: string; ok: boolean };
 interface FocusStudy { petId:number; activity:StudyActivity; next:StudyActivity; shot:number; passage:number; played:number }
 const titles = { bookshelf:'我的拉姆书架','music-box':'音乐盒',notes:'小屋留言板',status:'我的拉姆',food:'拉姆的背包',play:'一起玩耍',shop:'拉姆用品商店',games:'小屋游戏',growth:'一起长大',memories:'回忆',chat:'和拉姆聊天',settings:'小屋设置',decor:'布置小屋',wardrobe:'拉姆小衣橱',school:'拉姆学院' };
@@ -130,7 +131,7 @@ function readSave() {
   return {pet:recordStatChange(stored,restored,'离线状态结算与精力恢复',now),energy:restored.stats.energy-stored.stats.energy,openedAt:now};
  }catch{return null}
 }
-function readPrefs(): Preferences { try { const p = JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}'); return { desktopChat:p.desktopChat===true, workScale:workViewScale(p.workScale), roomPetScale:roomPetScale(p.roomPetScale), roomWander:p.roomWander!==false, gameSound:typeof p.gameSound==='boolean'?p.gameSound:p.sound!==false, sound: p.sound !== false, soundVolume: typeof p.soundVolume === 'number' && Number.isFinite(p.soundVolume) ? Math.max(0,Math.min(1,p.soundVolume)) : .45, lively: p.lively !== false, randomMagic:p.randomMagic===true, idleIntervalSeconds: validIdleIntervalSeconds(p.idleIntervalSeconds), outings: p.outings !== false, reminders: p.reminders !== false, reminderMinutes: validReminderMinutes(p.reminderMinutes), reminderSound: p.reminderSound !== false, timerDirection: p.timerDirection==='countup'?'countup':'countdown', presence: p.presence !== false, presenceMinutes: [10,20,40].includes(p.presenceMinutes)?p.presenceMinutes:20 }; } catch { return { desktopChat:false, workScale:WORK_SCALE_DEFAULT, roomPetScale:1, roomWander:true, gameSound:true, sound: true, soundVolume: .45, lively: true, randomMagic:false, idleIntervalSeconds: DEFAULT_IDLE_INTERVAL_SECONDS, outings: true, reminders: true, reminderMinutes: 40, reminderSound: true, timerDirection:'countdown', presence: true, presenceMinutes: 20 }; } }
+function readPrefs(): Preferences { try { const p = JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}'); return { autoCare:p.autoCare===true, autoCareThreshold:autoCareThreshold(p.autoCareThreshold), desktopChat:p.desktopChat===true, workScale:workViewScale(p.workScale), roomPetScale:roomPetScale(p.roomPetScale), roomWander:p.roomWander!==false, gameSound:typeof p.gameSound==='boolean'?p.gameSound:p.sound!==false, sound: p.sound !== false, soundVolume: typeof p.soundVolume === 'number' && Number.isFinite(p.soundVolume) ? Math.max(0,Math.min(1,p.soundVolume)) : .45, lively: p.lively !== false, randomMagic:p.randomMagic===true, idleIntervalSeconds: validIdleIntervalSeconds(p.idleIntervalSeconds), outings: p.outings !== false, reminders: p.reminders !== false, reminderMinutes: validReminderMinutes(p.reminderMinutes), reminderSound: p.reminderSound !== false, timerDirection: p.timerDirection==='countup'?'countup':'countdown', presence: p.presence !== false, presenceMinutes: [10,20,40].includes(p.presenceMinutes)?p.presenceMinutes:20 }; } catch { return { autoCare:false, autoCareThreshold:50, desktopChat:false, workScale:WORK_SCALE_DEFAULT, roomPetScale:1, roomWander:true, gameSound:true, sound: true, soundVolume: .45, lively: true, randomMagic:false, idleIntervalSeconds: DEFAULT_IDLE_INTERVAL_SECONDS, outings: true, reminders: true, reminderMinutes: 40, reminderSound: true, timerDirection:'countdown', presence: true, presenceMinutes: 20 }; } }
 function GameDialog({ title, children, onClose, wide = false }: { title: string; children: ReactNode; onClose: () => void; wide?: boolean }) {
   const dialog = useRef<HTMLDivElement>(null); const close = useRef(onClose); close.current = onClose;
   useEffect(() => {
@@ -280,6 +281,15 @@ export default function App({startInRoom=false}:{startInRoom?:boolean}={}) {
   const openInvitation = invitation?.petId === current.createdAt && Date.now()-invitation.at < 5*60000 ? invitation.offer : null;
 
   const speak = useCallback((text: string, duration = 6500, description=false) => { ambient.current = null; setBubble(text);setBubbleIsDescription(description); setBubbleVisible(true); clearTimeout(timers.current.bubble); timers.current.bubble = setTimeout(() => setBubbleVisible(false), duration); }, []);
+  // 自动照顾：扣掉背包里的用品；每次状态更新用一件，直到高于门槛或用完。
+  useEffect(()=>{
+    const saved=petRef.current;
+    if(!prefs.autoCare||!saved||!sessionOpen.current||Date.now()<careUntil.current)return;
+    const result=autoCare(saved,prefs.autoCareThreshold);
+    if(!result)return;
+    petRef.current=result.state;setPet(result.state,'自动照顾');
+    speak(`我自己用了${result.item.name}，背包还剩 ${result.state.inventory[result.item.id]} 个。`);
+  },[pet,prefs.autoCare,prefs.autoCareThreshold,setPet,speak]);
   const notify = useCallback((text: string) => { setToast(text); clearTimeout(timers.current.toast); timers.current.toast = setTimeout(() => setToast(''), 3800); }, []);
   useEffect(()=>{if(roomScreen.error)notify(roomScreen.error)},[roomScreen.error,notify]);
   useEffect(() => { setCourseCompletion('');clearTimeout(timers.current.course);clearInvitation(); suggestionSequence.current=0; nameSequence.current=0; nameCallUntil.current=0; }, [pet?.createdAt]);
@@ -1289,6 +1299,8 @@ export default function App({startInRoom=false}:{startInRoom?:boolean}={}) {
         <SettingsSwitch label="桌面散步" checked={desktopState.wandering} disabled={!window.desktop} onChange={wandering=>void setDesktopWandering(wandering)}/>
         <SettingsSwitch label="角落躲藏" checked={desktopState.edgeHiding} disabled={!window.desktop} onChange={enabled=>void window.desktop?.setEdgeHiding(enabled)}/>
       </>}
+      <SettingsSwitch label="自动吃喝和清洁" checked={prefs.autoCare} onChange={autoCare=>setPrefs(p=>({...p,autoCare}))}/>
+      {prefs.autoCare&&<label className="settings-row"><span>低于多少时使用（扣背包用品）</span><select aria-label="自动照顾门槛" value={prefs.autoCareThreshold} onChange={e=>setPrefs(p=>({...p,autoCareThreshold:autoCareThreshold(Number(e.target.value))}))}>{AUTO_CARE_THRESHOLDS.map(value=><option key={value} value={value}>{value}</option>)}</select></label>}
       <SettingsSwitch label="小屋随机走动" checked={prefs.roomWander} onChange={roomWander=>setPrefs(p=>({...p,roomWander}))}/>
       <SettingsSwitch label="自然小动作" checked={prefs.lively} onChange={lively=>setPrefs(p=>({...p,lively}))}/>
       <IdleIntervalSetting seconds={prefs.idleIntervalSeconds} onChange={seconds=>setPrefs(p=>({...p,idleIntervalSeconds:seconds}))}/>
