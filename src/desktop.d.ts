@@ -103,6 +103,7 @@ declare global {
       openManorSite:()=>Promise<void>;
       openDeepSeekApiKeys?:()=>Promise<void>;
       setCompanionPanel: (open: boolean, layout?: 'compact' | 'classic' | 'profile' | 'chat') => Promise<DesktopState>;
+      setLanguage?:(language:'auto'|'zh-CN'|'zh-TW')=>Promise<void>;
       setPetStatus:(status:{name:string;stage:number;sleeping:boolean;stats:Record<string,number>;activity?:'course'|'restaurant'|'outing'}|null)=>Promise<void>;
       setPetEffectBounds:(bounds:{x:number;y:number;width:number;height:number}|null)=>Promise<DesktopState>;
       setPetArtworkBounds?:(bounds:{x:number;y:number;width:number;height:number}|null)=>Promise<DesktopState>;

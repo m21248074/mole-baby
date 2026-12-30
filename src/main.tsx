@@ -16,7 +16,10 @@ const viewport=()=>document.documentElement.style.setProperty('--app-height',`${
 viewport();window.addEventListener('resize',viewport);
 import {installAndroidHost} from './android-host';
 import {installWebApp} from './web-app';
+import {installLanguage} from './zh-tw';
 installAndroidHost();
+// 語言設定只套用在桌面版與瀏覽器預覽。
+if(!window.mobile)installLanguage();
 const nativeHost=Boolean(window.desktop||window.mobile);
 const preview=nativeHost?null:new URLSearchParams(location.search).get('preview');
 const bookshelfPreview=preview==='bookshelf';

@@ -110,6 +110,7 @@ contextBridge.exposeInMainWorld('desktop', Object.freeze({
     if (typeof enabled !== 'boolean') return Promise.reject(new TypeError('Pet mobility must be a boolean'));
     return ipcRenderer.invoke('desktop:set-pet-can-move', enabled);
   },
+  setLanguage:language=>ipcRenderer.invoke('desktop:set-language',language),
   setPetStatus:status=>ipcRenderer.invoke('desktop:set-pet-status',status),
   setPetEffectBounds:bounds=>ipcRenderer.invoke('desktop:set-pet-effect-bounds',bounds),
   setPetArtworkBounds:bounds=>ipcRenderer.invoke('desktop:set-pet-artwork-bounds',bounds),

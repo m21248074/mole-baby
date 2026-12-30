@@ -1058,6 +1058,11 @@ function registerIPC() {
   handle('desktop:open-deepseek-api-keys',()=>shell.openExternal(require('./external-sites.json').deepSeekApiKeys));
   handle('desktop:set-companion-panel', changeCompanionPanel);
   handle('desktop:set-pet-can-move', changePetCanMove);
+  handle('desktop:set-language',value=>{
+    if(!require('./zh-tw.cjs').setLanguage(value))return;
+    trayMenuKey='';refreshTrayMenu();
+    if(tray&&!tray.isDestroyed())tray.setToolTip(trayTooltip);
+  });
   handle('desktop:set-pet-appearance',form=>{if(typeof form!=='string'||!Object.hasOwn(require('./edge-visibility.json').forms,form))throw new TypeError('Unknown pet appearance');petAppearance=form;publishState();return getDesktopState()});
   handle('desktop:set-edge-hiding', changeEdgeHiding);
   handle('desktop:set-edge-hovered', changeEdgeHovered);

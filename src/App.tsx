@@ -56,6 +56,7 @@ import {ramBook} from './reading-books';
 import {statusPoints} from './pet-status';
 import {openManorSite} from './external-sites';
 import SettingsPanel,{SettingsSection} from './components/SettingsPanel';
+import LanguageSettings from './components/LanguageSettings';
 import SettingsSwitch from './components/SettingsSwitch';
 import AnimationDiagnostics from './components/AnimationDiagnostics';
 import BookResourceSettings from './components/BookResourceSettings';
@@ -1315,6 +1316,7 @@ export default function App({startInRoom=false}:{startInRoom?:boolean}={}) {
     <SettingsSection title="动画与素材"><AnimationDiagnostics/></SettingsSection>
     {books.downloads&&<SettingsSection title="图书素材"><BookResourceSettings downloads={books.downloads} status={books.status} unavailable={books.unavailable}/></SettingsSection>}
     <SettingsSection title="存档与送别"><SaveManager onImport={importSave} onExport={()=>exportSave()} feedback={saveFeedback} onFeedback={setSaveFeedback}/><button type="button" className="plain-danger" onClick={()=>setReset(true)}>送别拉姆</button>{memorySaveError&&<p role="alert">回忆暂未保存，请导出备份。</p>}{backupError&&<p role="alert">独立备份暂时写入失败，请检查磁盘空间并导出存档；原来的浏览器存档仍保留。</p>}</SettingsSection>
+    {!window.mobile&&<SettingsSection title="语言"><LanguageSettings/></SettingsSection>}
     {window.desktop&&<SettingsSection title="软件与帮助"><UpdateSettings/><MacHelp/></SettingsSection>}
   </SettingsPanel>;
   const closeGame=()=>setGame(null);
