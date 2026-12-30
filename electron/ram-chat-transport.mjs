@@ -13,8 +13,10 @@ export function normalizeChatSettings(input,previous){
  let url;
  try{url=new URL(apiUrl);}catch{throw new Error('请输入有效的 API URL。');}
  const local=loopback.has(url.hostname);
+ // 魔改版：家里区网的 mDNS 主机（*.local）也允许 HTTP；内容在区网内不加密。
+ const lan=url.hostname.endsWith('.local');
  if(apiUrl.length>500||url.username||url.password||url.search||url.hash||
-   (url.protocol!=='https:'&&!(url.protocol==='http:'&&local)))throw new Error('API URL 需要 HTTPS，本地服务可用 HTTP。');
+   (url.protocol!=='https:'&&!(url.protocol==='http:'&&(local||lan))))throw new Error('API URL 需要 HTTPS，本地服务可用 HTTP。');
  if(!model||model.length>160||/[\u0000-\u001f\u007f]/.test(model))throw new Error('请输入有效的模型名。');
  if(key.length>2000||/[\u0000-\u0020\u007f]/.test(key))throw new Error('API Key 格式有误。');
  url.pathname=url.pathname.replace(/\/+$/,'')||'/v1';
